@@ -1,116 +1,97 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1725">
-  <title>PTK Smart Aquifer | Monitoring Dashboard</title>
-  <link rel="stylesheet" href="./style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PTK Smart Aquifer | Live Monitoring</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="./">
-      <span class="brand-mark">SA</span>
-      <span><strong>PTK SMART AQUIFER</strong><small>Monitoring & Recharge Prototype</small></span>
-    </a>
-    <div class="top-actions">
-      <span class="live-pill"><i id="connectionDot"></i><span id="connectionText">Connecting…</span></span>
-      <button class="button button-quiet" id="adminOpen">Admin Login</button>
-      <button class="button button-quiet hidden" id="logoutButton">Log out</button>
+<div class="page-shell">
+<header class="topbar">
+  <a class="brand" href="#"><span class="brand-mark">💧</span><span><strong>PTK SMART AQUIFER</strong><small>IoT ENVIRONMENTAL MONITORING</small></span></a>
+  <div class="top-actions">
+    <div class="connection-pill" id="connectionPill"><i></i><span id="connectionText">Waiting for host</span></div>
+    <button class="btn btn-light" id="loginOpenBtn">Admin Login</button>
+  </div>
+</header>
+
+<section class="welcome">
+  <div><p class="eyebrow">SMART WATER RESOURCE PROTOTYPE</p>
+  <h1>Monitoring our <span>aquifer</span><br>one layer at a time.</h1>
+  <p class="intro">A live IoT prototype that observes soil moisture and reports the aquifer system's pump status.</p></div>
+  <div class="welcome-art"><span class="sun">☀️</span><span class="cloud">☁️</span><span class="drop">💧</span><span class="sprout">🌱</span></div>
+</section>
+
+<section class="status-grid">
+  <article class="summary-card blue-card"><div class="summary-icon">🌐</div><div><span class="summary-label">HOST CONNECTION</span><strong id="aquiferStatus">Waiting</strong><small id="aquiferHint">Connecting to laptop server</small></div></article>
+  <article class="summary-card green-card"><div class="summary-icon">🌿</div><div><span class="summary-label">SENSORS ONLINE</span><strong id="activeSensors">0 / 6</strong><small>Moisture sensor readings</small></div></article>
+  <article class="summary-card orange-card"><div class="summary-icon">⚙️</div><div><span class="summary-label">OPERATION MODE</span><strong id="modeValue">—</strong><small id="modeHint">Awaiting Arduino</small></div></article>
+</section>
+
+<div class="section-heading"><div><p class="eyebrow">LIVE SENSOR NETWORK</p><h2>Soil Moisture Levels</h2></div><span class="tag" id="lastUpdate">NO DATA YET</span></div>
+<section class="sensor-grid" id="sensorGrid">
+<article class="sensor-card" id="sensorCard1"><div class="sensor-top"><span>SENSOR S1</span><i class="sensor-dot"></i></div><div class="sensor-name">Surface Soil</div><div class="sensor-value" id="sensorValue1">— <small>/ 1023</small></div><div class="meter"><span id="sensorBar1"></span></div><div class="sensor-state" id="sensorState1">No reading</div></article>
+<article class="sensor-card" id="sensorCard2"><div class="sensor-top"><span>SENSOR S2</span><i class="sensor-dot"></i></div><div class="sensor-name">Upper Soil</div><div class="sensor-value" id="sensorValue2">— <small>/ 1023</small></div><div class="meter"><span id="sensorBar2"></span></div><div class="sensor-state" id="sensorState2">No reading</div></article>
+<article class="sensor-card" id="sensorCard3"><div class="sensor-top"><span>SENSOR S3</span><i class="sensor-dot"></i></div><div class="sensor-name">Middle Soil</div><div class="sensor-value" id="sensorValue3">— <small>/ 1023</small></div><div class="meter"><span id="sensorBar3"></span></div><div class="sensor-state" id="sensorState3">No reading</div></article>
+<article class="sensor-card" id="sensorCard4"><div class="sensor-top"><span>SENSOR S4</span><i class="sensor-dot"></i></div><div class="sensor-name">Lower Soil</div><div class="sensor-value" id="sensorValue4">— <small>/ 1023</small></div><div class="meter"><span id="sensorBar4"></span></div><div class="sensor-state" id="sensorState4">No reading</div></article>
+<article class="sensor-card" id="sensorCard5"><div class="sensor-top"><span>SENSOR S5</span><i class="sensor-dot"></i></div><div class="sensor-name">Deep Soil</div><div class="sensor-value" id="sensorValue5">— <small>/ 1023</small></div><div class="meter"><span id="sensorBar5"></span></div><div class="sensor-state" id="sensorState5">No reading</div></article>
+<article class="sensor-card" id="sensorCard6"><div class="sensor-top"><span>SENSOR S6</span><i class="sensor-dot"></i></div><div class="sensor-name">Aquifer Zone</div><div class="sensor-value" id="sensorValue6">— <small>/ 1023</small></div><div class="meter"><span id="sensorBar6"></span></div><div class="sensor-state" id="sensorState6">No reading</div></article>
+</section>
+
+<section class="visual-grid">
+  <article class="panel">
+    <div class="panel-heading"><h2>Underground View</h2><span class="tag">CONCEPTUAL MODEL</span></div>
+    <div class="ground-scene">
+      <div class="sky"><span>☀️</span><b class="sky-label">GROUND SURFACE</b><span>🌱</span></div>
+      <div class="layer topsoil"><span>S1 · TOPSOIL</span><small>Surface layer</small><b id="layer0">—</b></div>
+      <div class="layer subsoil"><span>S2–S3 · SUBSOIL</span><small>Middle soil layers</small><b id="layer1">—</b></div>
+      <div class="layer rock"><span>S4–S5 · DEEP LAYERS</span><small>Lower soil layers</small><b id="layer2">—</b></div>
+      <div class="well-pipe"><span>WELL</span></div>
+      <div class="plant">🌿</div>
+      <div class="aquifer-water" id="aquiferWater"><div class="water-waves"></div><span>AQUIFER WATER ZONE</span><small id="waterLabel">Awaiting sensor readings</small></div>
     </div>
-  </header>
+    <p class="visual-note">Illustration of the prototype's soil profile. Sensor values are shown as raw Arduino readings; the water graphic is an indicative visualization, not a direct water-level measurement.</p>
+  </article>
+  <article class="panel">
+    <div class="panel-heading"><h2>Pump Monitor</h2><span class="tag" id="pumpStatus">UNKNOWN</span></div>
+    <div class="pump-display" id="pumpDisplay"><div class="pump-circle" id="pumpBig">💧</div><strong id="pumpTitle">WAITING FOR DATA</strong><span id="pumpDescription">Pump state will appear when Arduino reports it.</span></div>
+    <div class="pump-details"><div><span>MODE</span><strong id="pumpMode">—</strong></div><div><span>LAST UPDATE</span><strong id="pumpUpdated">—</strong></div><div><span>DATA SOURCE</span><strong>ARDUINO USB</strong></div></div>
+  </article>
+</section>
 
-  <main class="shell">
-    <section class="intro">
-      <div>
-        <p class="eyebrow">ENVIRONMENTAL MONITORING SYSTEM</p>
-        <h1>Smart Aquifer <span>Dashboard</span></h1>
-        <p class="intro-copy">A small-scale sensor-based prototype for monitoring soil moisture and demonstrating responsive water management.</p>
-      </div>
-      <div class="mode-summary">
-        <span class="summary-label">OPERATION MODE</span>
-        <strong id="modeText">WAITING</strong>
-        <small id="dataSource">Waiting for live hardware data</small>
-      </div>
-    </section>
+<article class="panel history-panel">
+  <div class="panel-heading"><h2>Moisture History</h2><button class="btn btn-light" id="clearHistoryBtn">Clear chart</button></div>
+  <div class="history-chart" id="historyChart"><div class="empty-chart">Waiting for live sensor data…</div></div>
+  <div class="chart-legend"><span><i class="legend-blue"></i>S1</span><span><i class="legend-green"></i>S3</span><span><i class="legend-orange"></i>S6</span><small>Recent readings · raw values</small></div>
+</article>
 
-    <section class="status-grid">
-      <article class="status-card">
-        <div class="card-top"><span>Arduino connection</span><span class="icon-chip">USB</span></div>
-        <strong id="arduinoStatus">Not connected</strong>
-        <small id="arduinoMessage">Connect the UNO R3 to the host laptop.</small>
-      </article>
-      <article class="status-card">
-        <div class="card-top"><span>Pump status</span><span class="icon-chip">MOTOR</span></div>
-        <strong id="pumpStatus">Unknown</strong>
-        <small>Reported by the Arduino controller</small>
-      </article>
-      <article class="status-card">
-        <div class="card-top"><span>Last update</span><span class="icon-chip">LIVE</span></div>
-        <strong id="lastUpdate">—</strong>
-        <small>Most recent serial reading</small>
-      </article>
-    </section>
+<section class="bottom-grid">
+  <article class="panel"><div class="panel-heading"><h2>System Alerts</h2><span class="tag">LIVE</span></div><div class="alerts" id="alerts"><div class="alert-item">Dashboard is waiting for the host laptop.</div></div></article>
+  <article class="panel" id="adminPanel">
+    <div class="panel-heading"><h2>Administrator Control</h2><span class="tag" id="adminBadge">PUBLIC VIEW</span></div>
+    <div id="adminLocked"><p class="intro">Sign in as an administrator to change the operation mode or control the pump.</p><button class="btn btn-primary" id="adminLoginBtn">Admin Login</button></div>
+    <div id="adminControls" hidden>
+      <p class="intro">Signed in as administrator. Manual motor controls are available only in Manual mode.</p>
+      <div class="control-row"><button class="btn btn-light" id="normalModeBtn">Normal Operation</button><button class="btn btn-light" id="manualModeBtn">Manual Mode</button></div>
+      <div class="control-row"><button class="btn btn-primary" id="startPumpBtn">Start Motor</button><button class="btn btn-danger" id="stopPumpBtn">Stop Motor</button></div>
+      <p class="control-note" id="controlMessage">Commands require a live Arduino connection and are confirmed by reported status.</p>
+      <button class="btn btn-light" id="logoutBtn">Log out</button>
+    </div>
+  </article>
+</section>
 
-    <section class="section-heading">
-      <div><p class="eyebrow">SENSOR NETWORK</p><h2>Soil layer monitoring</h2></div>
-      <span class="section-note">Six sensor channels · raw analog readings</span>
-    </section>
-    <section class="sensor-grid" id="sensorGrid">
-      <article class="sensor-card"><span>Sensor 01 · Upper layer</span><strong>—</strong><small>Waiting for data</small></article>
-      <article class="sensor-card"><span>Sensor 02 · Layer 2</span><strong>—</strong><small>Waiting for data</small></article>
-      <article class="sensor-card"><span>Sensor 03 · Layer 3</span><strong>—</strong><small>Waiting for data</small></article>
-      <article class="sensor-card"><span>Sensor 04 · Layer 4</span><strong>—</strong><small>Waiting for data</small></article>
-      <article class="sensor-card"><span>Sensor 05 · Layer 5</span><strong>—</strong><small>Waiting for data</small></article>
-      <article class="sensor-card"><span>Sensor 06 · Bottom layer</span><strong>—</strong><small>Waiting for data</small></article>
-    </section>
-    <p class="calibration-note"><strong>Calibration note:</strong> Raw values are shown until each sensor is calibrated in the actual soil/material. Do not interpret these values as water-table depth or groundwater level.</p>
+<footer><span>PTK SMART AQUIFER PROTOTYPE</span><span id="footerTime">HOSTED BY THE CONNECTED LAPTOP</span></footer>
+</div>
 
-    <section class="admin-panel hidden" id="adminPanel">
-      <div class="section-heading admin-heading">
-        <div><p class="eyebrow">AUTHORIZED ACCESS</p><h2>Administrator controls</h2></div>
-        <span class="admin-tag">ADMIN SESSION</span>
-      </div>
-      <div class="control-layout">
-        <article class="control-card">
-          <div><h3>Operation mode</h3><p>Choose automatic sensor control or manual testing.</p></div>
-          <div class="mode-buttons">
-            <button class="button button-primary" id="normalButton">Normal · Automatic</button>
-            <button class="button button-outline" id="manualButton">Manual mode</button>
-          </div>
-          <p class="control-hint" id="modeHint">Normal mode lets the Arduino follow its programmed sensor rules.</p>
-        </article>
-        <article class="control-card">
-          <div><h3>Motor control</h3><p>Manual commands are available only in Manual mode.</p></div>
-          <div class="motor-buttons">
-            <button class="button button-start" id="startButton" disabled>▶ Start motor</button>
-            <button class="button button-stop" id="stopButton" disabled>■ Stop motor</button>
-          </div>
-          <p class="control-hint" id="controlFeedback" aria-live="polite">Waiting for administrator action.</p>
-        </article>
-      </div>
-      <div class="safety-banner"><strong>Control safety:</strong> Use the stop control if the pump behaves unexpectedly. Keep the pump and water away from exposed electrical connections. Manual controls require an active admin session and a connected host.</div>
-    </section>
-
-    <footer class="footer">
-      <span>PTK Smart Aquifer · Prototype monitoring interface</span>
-      <span id="footerState">Public monitoring view</span>
-    </footer>
-  </main>
-
-  <dialog id="loginDialog" class="login-dialog">
-    <form id="loginForm" class="login-card">
-      <button type="button" class="dialog-close" id="closeLogin" aria-label="Close">×</button>
-      <div class="login-symbol">SA</div>
-      <p class="eyebrow">RESTRICTED AREA</p>
-      <h2>Administrator login</h2>
-      <p>Sign in to access manual motor controls and operation modes.</p>
-      <label for="adminPassword">Admin password</label>
-      <input id="adminPassword" type="password" autocomplete="current-password" required placeholder="Enter admin password">
-      <button class="button button-primary full-width" type="submit" id="loginSubmit">Sign in</button>
-      <p class="form-message" id="loginMessage" aria-live="polite"></p>
-    </form>
-  </dialog>
-  <script src="./app.js"></script>
-</body>
-</html>
+<div class="modal-backdrop" id="loginModal" hidden>
+ <form class="login-modal" id="loginForm">
+  <button type="button" class="modal-close" id="loginCloseBtn">×</button>
+  <p class="eyebrow">RESTRICTED ACCESS</p><h2>Administrator Login</h2>
+  <label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password" required>
+  <p class="control-note" id="loginMessage">Admin credentials are checked by the host server.</p>
+  <button class="btn btn-primary" type="submit">Sign in</button>
+ </form>
+</div>
+<div class="toast" id="toast"></div>
+<script src="script.js"></script>
+</body></html>
