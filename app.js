@@ -1,152 +1,145 @@
-const $ = (id) => document.getElementById(id);
-let csrfToken = "";
+const $ = id => document.getElementById(id);
+const history = [];
 let isAdmin = false;
-let currentMode = "UNKNOWN";
+let latest = null;
+let toastTimer;
 
-const sensorNames = [
-  "Sensor 01 · Upper layer", "Sensor 02 · Layer 2", "Sensor 03 · Layer 3",
-  "Sensor 04 · Layer 4", "Sensor 05 · Layer 5", "Sensor 06 · Bottom layer"
-];
-
-function setConnection(connected, label) {
-  $("connectionDot").className = connected ? "online" : "offline";
-  $("connectionText").textContent = label;
+function toast(message) {
+  const el = $("toast"); el.textContent = message; el.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
 }
-
-function renderSensors(values) {
-  const grid = $("sensorGrid");
-  grid.innerHTML = "";
-  values.forEach((value, index) => {
-    const card = document.createElement("article");
-    card.className = "sensor-card";
-    const name = document.createElement("span");
-    name.textContent = sensorNames[index];
-    const reading = document.createElement("strong");
-    reading.textContent = Number.isInteger(value) ? value : "—";
-    const note = document.createElement("small");
-    // Raw ADC values only; calibration is required before assigning moisture labels.
-    note.textContent = Number.isInteger(value) ? "Raw analog reading · 0–1023" : "Waiting for data";
-    card.append(name, reading, note);
-    grid.appendChild(card);
+function addAlert(message, type="") {
+  const box = $("alerts"); const item = document.createElement("div");
+  item.className = `alert-item ${type}`; item.textContent = `${new Date().toLocaleTimeString()} · ${message}`;
+  box.prepend(item); while (box.children.length > 5) box.lastChild.remove();
+}
+function classify(raw) {
+  // Raw resistive readings are not a calibrated moisture percentage.
+  if (raw > 950) return ["Very dry", "dry"];
+  if (raw > 700) return ["Dry", "dry"];
+  if (raw > 400) return ["Moderate", "moderate"];
+  return ["Wet", "moist"];
+}
+function updateSensors(values) {
+  let valid = 0;
+  values.forEach((raw, index) => {
+    if (!Number.isFinite(raw)) return;
+    valid++;
+    const n=index+1, [label, cls]=classify(raw), card=$(`sensorCard${n}`);
+    $(`sensorValue${n}`).innerHTML = `${raw} <small>/ 1023</small>`;
+    $(`sensorBar${n}`).style.width = `${Math.max(0,Math.min(100,raw/1023*100))}%`;
+    $(`sensorState${n}`).textContent = label;
+    card.classList.remove("moist","moderate","dry","stale"); card.classList.add(cls);
   });
+  $("activeSensors").textContent = `${valid} / 6`;
+  const avg = values.reduce((a,b)=>a+b,0)/values.length;
+  $("layer0").textContent = classify(values[0])[0];
+  $("layer1").textContent = classify((values[1]+values[2])/2)[0];
+  $("layer2").textContent = classify((values[3]+values[4])/2)[0];
+  $("waterLabel").textContent = `S6 aquifer-zone reading: ${values[5]}`;
+  // Visual is illustrative only; it does not claim to measure water volume.
+  $("aquiferWater").style.height = `${70 + Math.max(0,Math.min(40,(1023-values[5])/1023*40))}px`;
 }
-
-async function refreshStatus() {
-  try {
-    const response = await fetch("/api/status", {cache: "no-store"});
-    const data = await response.json();
-    setConnection(data.connected, data.connected ? "Arduino connected" : "Arduino offline");
-    $("arduinoStatus").textContent = data.connected ? "Connected" : "Not connected";
-    $("arduinoMessage").textContent = data.message || "Waiting for Arduino";
-    $("dataSource").textContent = data.source || "No data";
-    $("modeText").textContent = data.mode || "UNKNOWN";
-    $("pumpStatus").textContent = data.pump === true ? "ON" : data.pump === false ? "OFF" : "Unknown";
-    $("lastUpdate").textContent = data.last_seen ? new Date(data.last_seen).toLocaleTimeString() : "—";
-    renderSensors(Array.isArray(data.sensors) ? data.sensors : [null,null,null,null,null,null]);
-    currentMode = data.mode || "UNKNOWN";
-    updateControls();
-    if (data.admin && !isAdmin) {
-      isAdmin = true;
-      showAdmin();
-    }
-  } catch (error) {
-    setConnection(false, "Host unavailable");
-    $("arduinoStatus").textContent = "Host unavailable";
-    $("arduinoMessage").textContent = "The laptop host server cannot be reached.";
+function updatePump(on) {
+  $("pumpStatus").textContent = on ? "RUNNING" : "STOPPED";
+  $("pumpTitle").textContent = on ? "PUMP RUNNING" : "PUMP STOPPED";
+  $("pumpBig").textContent = on ? "💦" : "💧";
+  $("pumpDescription").textContent = on ? "Arduino reports that the pump is ON." : "Arduino reports that the pump is OFF.";
+  $("pumpDisplay").classList.toggle("running", !!on);
+  $("pumpDisplay").classList.toggle("stopped", !on);
+}
+function drawHistory() {
+  const chart=$("historyChart");
+  if (!history.length) { chart.innerHTML='<div class="empty-chart">Waiting for live sensor data…</div>'; return; }
+  const w=700,h=145, colors=["#279bd5","#39ad83","#f2a64a"], indices=[0,2,5];
+  const lines=indices.map((idx,j)=>{
+    const pts=history.map((row,i)=>`${history.length===1?0:i/(history.length-1)*w},${h-(row[idx]/1023*h)}`).join(" ");
+    return `<polyline points="${pts}" fill="none" stroke="${colors[j]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }).join("");
+  chart.innerHTML=`<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${lines}</svg>`;
+}
+function render(data) {
+  latest=data;
+  const online=!!data.online;
+  $("connectionPill").classList.toggle("connected",online);
+  $("connectionPill").classList.toggle("offline",!online);
+  $("connectionText").textContent=online?"Arduino host online":"Host / Arduino offline";
+  $("aquiferStatus").textContent=online?"Connected":"Offline";
+  $("aquiferHint").textContent=online?"Live data from host laptop":"Waiting for serial data";
+  $("modeValue").textContent=data.mode||"—";
+  $("modeHint").textContent=online?"Reported by Arduino":"No Arduino report";
+  $("pumpMode").textContent=data.mode||"—";
+  $("footerTime").textContent="HOSTED BY THE CONNECTED LAPTOP";
+  if (Array.isArray(data.sensors) && data.sensors.length===6) {
+    updateSensors(data.sensors);
+    if (typeof data.pump==="boolean") updatePump(data.pump);
+    history.push(data.sensors); if(history.length>36)history.shift(); drawHistory();
+    const stamp=data.last_update?new Date(data.last_update*1000):new Date();
+    $("lastUpdate").textContent=`UPDATED ${stamp.toLocaleTimeString()}`;
+    $("pumpUpdated").textContent=stamp.toLocaleTimeString();
+    if(data.pump===true) $("pumpStatus").textContent="RUNNING";
+  } else {
+    $("lastUpdate").textContent="NO SENSOR DATA";
+    $("pumpStatus").textContent="UNKNOWN";
+    $("pumpTitle").textContent="WAITING FOR DATA";
+    $("pumpDescription").textContent="No confirmed pump status has been received.";
+  }
+  const mode=data.mode||"NORMAL";
+  $("normalModeBtn").classList.toggle("btn-primary",mode==="NORMAL");
+  $("manualModeBtn").classList.toggle("btn-primary",mode==="MANUAL");
+  $("startPumpBtn").disabled=!online || mode!=="MANUAL";
+  $("stopPumpBtn").disabled=!online;
+  $("normalModeBtn").disabled=!online; $("manualModeBtn").disabled=!online;
+  if(!online) $("controlMessage").textContent="Host or Arduino is offline. Controls are unavailable.";
+}
+async function request(url, options={}) {
+  const res=await fetch(url,{credentials:"same-origin",headers:{"Content-Type":"application/json"},...options});
+  const body=await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(body.error||`Request failed (${res.status})`);
+  return body;
+}
+async function poll() {
+  try { render(await request("/api/status")); }
+  catch(e) {
+    render({online:false,mode:"—"});
   }
 }
-
-function updateControls() {
-  $("startButton").disabled = !isAdmin || currentMode !== "MANUAL";
-  $("stopButton").disabled = !isAdmin || currentMode !== "MANUAL";
-  $("normalButton").disabled = !isAdmin;
-  $("manualButton").disabled = !isAdmin;
-  $("modeHint").textContent = currentMode === "MANUAL"
-    ? "Manual mode is active. Admin motor controls are enabled."
-    : "Normal mode lets the Arduino follow its programmed sensor rules.";
+async function checkAdmin() {
+  try { const data=await request("/api/me"); setAdmin(!!data.authenticated); }
+  catch { setAdmin(false); }
 }
-
-function showAdmin() {
-  $("adminPanel").classList.remove("hidden");
-  $("adminOpen").classList.add("hidden");
-  $("logoutButton").classList.remove("hidden");
-  $("footerState").textContent = "Administrator session active";
-  updateControls();
+function setAdmin(value) {
+  isAdmin=value; $("adminControls").hidden=!value; $("adminLocked").hidden=value;
+  $("adminBadge").textContent=value?"ADMIN SESSION":"PUBLIC VIEW";
+  $("loginOpenBtn").hidden=value;
 }
-
-function showPublic() {
-  isAdmin = false;
-  csrfToken = "";
-  $("adminPanel").classList.add("hidden");
-  $("adminOpen").classList.remove("hidden");
-  $("logoutButton").classList.add("hidden");
-  $("footerState").textContent = "Public monitoring view";
-}
-
-$("adminOpen").addEventListener("click", () => {
-  $("loginMessage").textContent = "";
-  $("adminPassword").value = "";
-  $("loginDialog").showModal();
-});
-$("closeLogin").addEventListener("click", () => $("loginDialog").close());
-
-$("loginForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  $("loginSubmit").disabled = true;
-  $("loginMessage").textContent = "Checking credentials…";
+function showLogin(){ $("loginModal").hidden=false; $("adminPassword").focus(); }
+function hideLogin(){ $("loginModal").hidden=true; $("adminPassword").value=""; }
+async function control(command) {
   try {
-    const response = await fetch("/api/login", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({password: $("adminPassword").value})
-    });
-    const result = await response.json();
-    if (!response.ok || !result.ok) throw new Error(result.message || "Login failed.");
-    csrfToken = result.csrf;
-    isAdmin = true;
-    $("loginMessage").textContent = "Access granted.";
-    $("loginMessage").className = "form-message success";
-    setTimeout(() => {
-      $("loginDialog").close();
-      showAdmin();
-    }, 350);
-  } catch (error) {
-    $("loginMessage").textContent = error.message;
-    $("loginMessage").className = "form-message";
-  } finally {
-    $("loginSubmit").disabled = false;
-  }
-});
-
-$("logoutButton").addEventListener("click", async () => {
-  await fetch("/api/logout", {method:"POST"});
-  showPublic();
-});
-
-async function sendCommand(command) {
-  const feedback = $("controlFeedback");
-  feedback.textContent = "Sending command…";
-  const buttons = [$("normalButton"), $("manualButton"), $("startButton"), $("stopButton")];
-  buttons.forEach(button => button.disabled = true);
-  try {
-    const response = await fetch("/api/control", {
-      method: "POST",
-      headers: {"Content-Type":"application/json", "X-CSRF-Token":csrfToken},
-      body: JSON.stringify({command})
-    });
-    const result = await response.json();
-    if (!response.ok || !result.ok) throw new Error(result.message || "Command was not accepted.");
-    feedback.textContent = result.message;
-  } catch (error) {
-    feedback.textContent = error.message;
-  } finally {
-    updateControls();
-  }
+    const result=await request("/api/control",{method:"POST",body:JSON.stringify({command})});
+    $("controlMessage").textContent=result.message||"Command sent. Waiting for Arduino status confirmation.";
+    toast("Command sent; awaiting Arduino confirmation.");
+    setTimeout(poll,500);
+  } catch(e) { $("controlMessage").textContent=e.message; toast(e.message); }
 }
-$("normalButton").addEventListener("click", () => sendCommand("NORMAL"));
-$("manualButton").addEventListener("click", () => sendCommand("MANUAL"));
-$("startButton").addEventListener("click", () => sendCommand("START"));
-$("stopButton").addEventListener("click", () => sendCommand("STOP"));
-
-refreshStatus();
-setInterval(refreshStatus, 1000);
+$("loginOpenBtn").addEventListener("click",showLogin);
+$("adminLoginBtn").addEventListener("click",showLogin);
+$("loginCloseBtn").addEventListener("click",hideLogin);
+$("loginModal").addEventListener("click",e=>{if(e.target===$("loginModal"))hideLogin();});
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault(); $("loginMessage").textContent="Checking credentials…";
+  try { await request("/api/login",{method:"POST",body:JSON.stringify({password:$("adminPassword").value})});
+    hideLogin(); setAdmin(true); toast("Administrator signed in.");
+  } catch(err) { $("loginMessage").textContent=err.message; }
+});
+$("logoutBtn").addEventListener("click",async()=>{
+  try{await request("/api/logout",{method:"POST"});}catch{}
+  setAdmin(false); toast("Logged out.");
+});
+$("normalModeBtn").addEventListener("click",()=>control("MODE,NORMAL"));
+$("manualModeBtn").addEventListener("click",()=>control("MODE,MANUAL"));
+$("startPumpBtn").addEventListener("click",()=>control("PUMP,ON"));
+$("stopPumpBtn").addEventListener("click",()=>control("PUMP,OFF"));
+$("clearHistoryBtn").addEventListener("click",()=>{history.length=0;drawHistory();});
+(async()=>{await checkAdmin();await poll();setInterval(poll,1000);})();
